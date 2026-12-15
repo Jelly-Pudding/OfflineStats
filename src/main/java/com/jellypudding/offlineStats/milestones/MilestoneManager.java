@@ -153,14 +153,20 @@ public class MilestoneManager {
         try {
             // Get reward amount from config
             int homeSlots = plugin.getConfig().getInt("milestones.timeplayed.rewards." + hoursPlayed + ".home_slots", 1);
-            
+            // What the announcement names. A player at the home limit or a server without SimpleHome is given nothing.
+            int granted = 0;
+
             if (plugin.isSimpleHomeEnabled()) {
                 try {
                     org.bukkit.plugin.Plugin simpleHomePlugin = Bukkit.getPluginManager().getPlugin("SimpleHome");
                     if (simpleHomePlugin != null && simpleHomePlugin.isEnabled()) {
                         java.lang.reflect.Method increaseHomeLimit = simpleHomePlugin.getClass().getMethod("increaseHomeLimit", UUID.class);
-                        increaseHomeLimit.invoke(simpleHomePlugin, player.getUniqueId());
-                        plugin.getLogger().info("Awarded " + homeSlots + " home slot" + (homeSlots == 1 ? "" : "s") + " to " + player.getName() + " for " + hoursPlayed + " hours played");
+                        for (int slot = 0; slot < homeSlots; slot++) {
+                            if (Boolean.TRUE.equals(increaseHomeLimit.invoke(simpleHomePlugin, player.getUniqueId()))) {
+                                granted++;
+                            }
+                        }
+                        plugin.getLogger().info("Awarded " + granted + " home slot" + (granted == 1 ? "" : "s") + " to " + player.getName() + " for " + hoursPlayed + " hours played");
                     }
                 } catch (Exception e) {
                     plugin.getLogger().warning("Failed to award home slots: " + e.getMessage());
@@ -173,7 +179,7 @@ public class MilestoneManager {
                 plugin.getDatabaseManager().addMilestone(player.getUniqueId(), "timeplayed_1000h", hoursPlayed);
             }
 
-            sendTimePlayedAnnouncement(player, hoursPlayed, homeSlots);
+            sendTimePlayedAnnouncement(player, hoursPlayed, granted);
 
         } catch (Exception e) {
             plugin.getLogger().log(Level.SEVERE, "Error awarding timeplayed milestone to " + player.getName(), e);
@@ -184,14 +190,17 @@ public class MilestoneManager {
         try {
             // Get reward amount from config
             int maxHearts = plugin.getConfig().getInt("milestones.kills.rewards." + kills + ".max_hearts", 1);
-            
+            int granted = 0;
+
             if (plugin.isSimpleLifestealEnabled()) {
                 try {
                     org.bukkit.plugin.Plugin simpleLifestealPlugin = Bukkit.getPluginManager().getPlugin("SimpleLifesteal");
                     if (simpleLifestealPlugin != null && simpleLifestealPlugin.isEnabled()) {
                         java.lang.reflect.Method increasePlayerMaxHearts = simpleLifestealPlugin.getClass().getMethod("increasePlayerMaxHearts", UUID.class, int.class);
-                        increasePlayerMaxHearts.invoke(simpleLifestealPlugin, player.getUniqueId(), maxHearts);
-                        plugin.getLogger().info("Awarded " + maxHearts + " max heart" + (maxHearts == 1 ? "" : "s") + " to " + player.getName() + " for " + kills + " kills");
+                        if (Boolean.TRUE.equals(increasePlayerMaxHearts.invoke(simpleLifestealPlugin, player.getUniqueId(), maxHearts))) {
+                            granted = maxHearts;
+                            plugin.getLogger().info("Awarded " + maxHearts + " max heart" + (maxHearts == 1 ? "" : "s") + " to " + player.getName() + " for " + kills + " kills");
+                        }
                     }
                 } catch (Exception e) {
                     plugin.getLogger().warning("Failed to award max hearts: " + e.getMessage());
@@ -204,7 +213,7 @@ public class MilestoneManager {
                 plugin.getDatabaseManager().addMilestone(player.getUniqueId(), "kills_1000", kills);
             }
 
-            sendKillAnnouncement(player, kills, maxHearts);
+            sendKillAnnouncement(player, kills, granted);
 
         } catch (Exception e) {
             plugin.getLogger().log(Level.SEVERE, "Error awarding kills milestone to " + player.getName(), e);
@@ -213,6 +222,8 @@ public class MilestoneManager {
 
     private void awardDeathMilestone(Player player, int deaths) {
         try {
+            int granted = 0;
+
             if (plugin.isSimpleVoteEnabled()) {
                 int tokens = plugin.getConfig().getInt("milestones.deaths.rewards." + deaths + ".tokens", 5);
 
@@ -223,6 +234,7 @@ public class MilestoneManager {
                         Object tokenManager = getTokenManager.invoke(simpleVotePlugin);
                         java.lang.reflect.Method addTokens = tokenManager.getClass().getMethod("addTokens", UUID.class, int.class);
                         addTokens.invoke(tokenManager, player.getUniqueId(), tokens);
+                        granted = tokens;
                         plugin.getLogger().info("Awarded " + tokens + " tokens to " + player.getName() + " for " + deaths + " deaths");
                     }
                 } catch (Exception e) {
@@ -236,7 +248,7 @@ public class MilestoneManager {
                 plugin.getDatabaseManager().addMilestone(player.getUniqueId(), "deaths_1000", deaths);
             }
 
-            sendDeathAnnouncement(player, deaths, plugin.getConfig().getInt("milestones.deaths.rewards." + deaths + ".tokens", 5));
+            sendDeathAnnouncement(player, deaths, granted);
 
         } catch (Exception e) {
             plugin.getLogger().log(Level.SEVERE, "Error awarding deaths milestone to " + player.getName(), e);
@@ -286,15 +298,19 @@ public class MilestoneManager {
         Component playerName = player.displayName();
         Component message = playerName
             .append(Component.text(" has reached ", NamedTextColor.YELLOW))
-            .append(Component.text(kills + " " + killText, NamedTextColor.RED))
-            .append(Component.text(" and received ", NamedTextColor.YELLOW))
-            .append(Component.text("+" + hearts + " " + heartText, NamedTextColor.DARK_RED))
-            .append(Component.text(".", NamedTextColor.YELLOW));
+            .append(Component.text(kills + " " + killText, NamedTextColor.RED));
+        String discordMessage = player.getName() + " has reached " + kills + " " + killText;
 
-        Bukkit.getServer().broadcast(message);
+        // Every thousand kills is announced and only some of them carry a reward.
+        if (hearts > 0) {
+            message = message
+                .append(Component.text(" and received ", NamedTextColor.YELLOW))
+                .append(Component.text("+" + hearts + " " + heartText, NamedTextColor.DARK_RED));
+            discordMessage += " and received +" + hearts + " " + heartText;
+        }
 
-        String discordMessage = player.getName() + " has reached " + kills + " " + killText + " and received +" + hearts + " " + heartText + ".";
-        plugin.getDiscordUtil().sendMessage("Kill Milestone", discordMessage, Color.RED);
+        Bukkit.getServer().broadcast(message.append(Component.text(".", NamedTextColor.YELLOW)));
+        plugin.getDiscordUtil().sendMessage("Kill Milestone", discordMessage + ".", Color.RED);
     }
 
     private void sendDeathAnnouncement(Player player, int deaths, int tokens) {
@@ -303,15 +319,19 @@ public class MilestoneManager {
         Component playerName = player.displayName();
         Component message = playerName
             .append(Component.text(" has died ", NamedTextColor.YELLOW))
-            .append(Component.text(deaths + " " + timeText, NamedTextColor.RED))
-            .append(Component.text(" and received ", NamedTextColor.YELLOW))
-            .append(Component.text(tokens + " " + tokenText, NamedTextColor.GOLD))
-            .append(Component.text(" for their trouble.", NamedTextColor.YELLOW));
+            .append(Component.text(deaths + " " + timeText, NamedTextColor.RED));
+        String discordMessage = player.getName() + " has died " + deaths + " " + timeText;
 
-        Bukkit.getServer().broadcast(message);
+        if (tokens > 0) {
+            message = message
+                .append(Component.text(" and received ", NamedTextColor.YELLOW))
+                .append(Component.text(tokens + " " + tokenText, NamedTextColor.GOLD))
+                .append(Component.text(" for their trouble", NamedTextColor.YELLOW));
+            discordMessage += " and received " + tokens + " " + tokenText + " for their trouble";
+        }
 
-        String discordMessage = player.getName() + " has died " + deaths + " " + timeText + " and received " + tokens + " " + tokenText + " for their trouble.";
-        plugin.getDiscordUtil().sendMessage("Death Milestone", discordMessage, Color.BLACK);
+        Bukkit.getServer().broadcast(message.append(Component.text(".", NamedTextColor.YELLOW)));
+        plugin.getDiscordUtil().sendMessage("Death Milestone", discordMessage + ".", Color.BLACK);
     }
 
     public void checkReputationMilestones(Player player) {

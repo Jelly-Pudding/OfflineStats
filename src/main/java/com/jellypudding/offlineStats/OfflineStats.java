@@ -58,7 +58,8 @@ public final class OfflineStats extends JavaPlugin {
         discordUtil = new DiscordUtil(this);
 
         // Start cleanup task for anti-farming data (runs every 5 minutes)
-        cleanupTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this, 
+        // On the server thread like every other use of these lists
+        cleanupTask = Bukkit.getScheduler().runTaskTimer(this, 
             antiFarmingManager::cleanupOldData, 
             20L * 60 * 5,
             20L * 60 * 5

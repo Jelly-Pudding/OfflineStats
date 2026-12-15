@@ -30,11 +30,22 @@ public class DatabaseManager {
             connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath);
 
             createTables();
+            closeStaleSessions();
 
             plugin.getLogger().info("Database initialised successfully.");
 
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to initialise database!", e);
+        }
+    }
+
+    // A session still open at startup was cut off by a crash. Left open its owner would count as online
+    // and gain play time until the next join.
+    private void closeStaleSessions() throws SQLException {
+        String query = "UPDATE players SET last_seen = ?, session_start = 0 WHERE session_start > 0";
+        try (PreparedStatement stmt = connection.prepareStatement(query)) {
+            stmt.setString(1, getCurrentTimestamp());
+            stmt.executeUpdate();
         }
     }
 
@@ -173,7 +184,7 @@ public class DatabaseManager {
         String query = """
             UPDATE players 
             SET last_seen = ?, 
-                time_played = time_played + (? - session_start),
+                time_played = time_played + CASE WHEN session_start > 0 THEN ? - session_start ELSE 0 END,
                 session_start = 0
             WHERE uuid = ?
         """;
@@ -225,6 +236,19 @@ public class DatabaseManager {
         }
 
         return getPlayerStats(playerUuid);
+    }
+
+    // The server forgets the name of a player who stays away for a month. This table does not.
+    public synchronized UUID getUuidByUsername(String username) {
+        String query = "SELECT uuid FROM players WHERE username = ? COLLATE NOCASE ORDER BY last_seen DESC LIMIT 1";
+        try (PreparedStatement stmt = connection.prepareStatement(query)) {
+            stmt.setString(1, username);
+            ResultSet rs = stmt.executeQuery();
+            return rs.next() ? UUID.fromString(rs.getString("uuid")) : null;
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Error looking up the id of " + username, e);
+            return null;
+        }
     }
 
     public synchronized PlayerStats getPlayerStats(UUID playerUuid) {

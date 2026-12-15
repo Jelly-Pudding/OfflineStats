@@ -1,7 +1,7 @@
 package com.jellypudding.offlineStats.database;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -83,7 +83,8 @@ public class PlayerStats {
     private String formatDateISO8601(String dateStr) {
         try {
             LocalDateTime dateTime = LocalDateTime.parse(dateStr, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-            return dateTime.atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ISO_INSTANT);
+            // The database holds the server's local time.
+            return dateTime.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ISO_INSTANT);
         } catch (Exception e) {
             return dateStr;
         }

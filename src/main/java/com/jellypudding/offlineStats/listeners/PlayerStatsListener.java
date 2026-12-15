@@ -47,7 +47,9 @@ public class PlayerStatsListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityDeath(EntityDeathEvent event) {
-        if (event.getEntity() instanceof Player victim && event.getEntity().getKiller() instanceof Player killer) {
+        // A player who dies to their own arrow or crystal is their own killer as far as the server is concerned.
+        if (event.getEntity() instanceof Player victim && event.getEntity().getKiller() instanceof Player killer
+                && !killer.equals(victim)) {
             if (plugin.getAntiFarmingManager().shouldCountKill(killer.getUniqueId(), victim.getUniqueId())) {
                 plugin.getDatabaseManager().incrementKills(killer.getUniqueId());
                 plugin.getMilestoneManager().checkKillMilestones(killer);

@@ -2,9 +2,7 @@ package com.jellypudding.offlineStats.listeners;
 
 import com.jellypudding.offlineStats.OfflineStats;
 import org.bukkit.NamespacedKey;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -46,16 +44,8 @@ public class CombatLogListener implements Listener {
             return;
         }
 
-        Player killer = null;
-        Entity damager = event.getDamager();
-
-        if (damager instanceof Player) {
-            killer = (Player) damager;
-        } else if (damager instanceof Projectile projectile) {
-            if (projectile.getShooter() instanceof Player shooter) {
-                killer = shooter;
-            }
-        }
+        // Also the player behind an arrow or a crystal or lit TNT.
+        Player killer = event.getDamageSource().getCausingEntity() instanceof Player player ? player : null;
 
         if (originalPlayerUuid != null && plugin.getAntiFarmingManager().shouldCountDeath(originalPlayerUuid)) {
             plugin.getDatabaseManager().incrementDeaths(originalPlayerUuid);

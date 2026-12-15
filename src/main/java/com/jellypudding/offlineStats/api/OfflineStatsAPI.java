@@ -160,7 +160,7 @@ public class OfflineStatsAPI {
         try {
             return java.time.LocalDateTime.parse(stats.getFirstSeen(), 
                 java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
-                .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
         } catch (Exception e) {
             return 0;
         }
@@ -177,7 +177,7 @@ public class OfflineStatsAPI {
         try {
             return java.time.LocalDateTime.parse(stats.getLastSeen(), 
                 java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
-                .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
         } catch (Exception e) {
             return 0;
         }

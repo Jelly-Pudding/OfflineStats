@@ -40,7 +40,7 @@ A comprehensive player statistics tracking plugin for Minecraft 26.4 servers. Sp
 
 ```gradle
 dependencies {
-    compileOnly files('libs/OfflineStats-1.0-SNAPSHOT.jar')
+    compileOnly files('libs/OfflineStats-<version>.jar')
 }
 ```
 
@@ -72,10 +72,10 @@ if (offlineStatsPlugin instanceof OfflineStats && offlineStatsPlugin.isEnabled()
 // Get complete player statistics by name
 PlayerStats stats = api.getPlayerStats("PlayerName");
 if (stats != null) {
-    UUID playerUUID = stats.getPlayerUuid();
+    UUID playerUUID = stats.getUuid();
     String username = stats.getUsername();
-    long firstSeen = stats.getFirstSeen();
-    long lastSeen = stats.getLastSeen();
+    String firstSeen = stats.getFirstSeen();
+    String lastSeen = stats.getLastSeen();
     long timePlayed = stats.getTimePlayed();
     int kills = stats.getKills();
     int deaths = stats.getDeaths();
@@ -92,15 +92,17 @@ PlayerStats stats = api.getPlayerStats(playerUUID);
 
 #### Individual Statistics
 ```java
-// Get specific statistics by player name
-long firstSeen = api.getPlayerFirstSeen("PlayerName");
-long lastSeen = api.getPlayerLastSeen("PlayerName");
-long timePlayed = api.getPlayerTimePlayed("PlayerName");
+// By player name. Dates and playtime come back as text and are null for an unknown player.
+String firstSeen = api.getPlayerFirstSeen("PlayerName");
+String lastSeen = api.getPlayerLastSeen("PlayerName");
+String timePlayed = api.getPlayerTimePlayed("PlayerName");
+long hoursPlayed = api.getPlayerTimePlayedHours("PlayerName");
 int kills = api.getPlayerKills("PlayerName");
 int deaths = api.getPlayerDeaths("PlayerName");
 int chatMessages = api.getPlayerChatMessages("PlayerName");
+boolean online = api.isPlayerOnline("PlayerName");
 
-// Get specific statistics by UUID
+// By UUID. Dates and playtime come back in milliseconds and are 0 for an unknown player.
 long firstSeen = api.getPlayerFirstSeen(playerUUID);
 long lastSeen = api.getPlayerLastSeen(playerUUID);
 long timePlayed = api.getPlayerTimePlayed(playerUUID);
@@ -138,23 +140,26 @@ The `PlayerStats` object provides these methods:
 ```java
 public class PlayerStats {
     // Basic data
-    public UUID getPlayerUuid()
+    public UUID getUuid()
     public String getUsername()
-    public long getFirstSeen()      // Unix timestamp
-    public long getLastSeen()       // Unix timestamp  
-    public long getTimePlayed()     // Milliseconds
+    public String getFirstSeen()    // "yyyy-MM-dd HH:mm:ss" in the server's time zone
+    public String getLastSeen()     // Same format
+    public long getTimePlayed()     // Milliseconds without the session in progress
+    public long getSessionStart()   // Unix milliseconds or 0 when offline
     public int getKills()
     public int getDeaths()
     public int getChatMessages()
     public int getPositiveRep()
     public int getNegativeRep()
+    public int getTotalRep()        // positive + negative
     public int getNetRep()          // positive - negative
     public boolean isOnline()
-    
+
     // Formatted strings
-    public String getFormattedFirstSeen()
-    public String getFormattedLastSeen()
+    public String getFormattedFirstSeen()   // ISO 8601 in UTC
+    public String getFormattedLastSeen()    // ISO 8601 in UTC
     public String getFormattedTimePlayed()
+    public long getTimePlayedHours()        // With the session in progress
 }
 ```
 

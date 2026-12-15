@@ -1,5 +1,6 @@
 package com.jellypudding.offlineStats.utils;
 
+import com.jellypudding.offlineStats.OfflineStats;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -7,6 +8,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.UUID;
 
@@ -23,7 +25,7 @@ public class PlayerUtil {
             return offlinePlayer.getUniqueId();
         }
 
-        return null;
+        return JavaPlugin.getPlugin(OfflineStats.class).getDatabaseManager().getUuidByUsername(playerName);
     }
 
     public static String getExactPlayerName(String playerName) {
