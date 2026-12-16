@@ -3,6 +3,7 @@ A comprehensive player statistics tracking plugin for Minecraft 26.4 servers. Sp
 
 ## Features
 - **Player Statistics Tracking**: Time played, first seen, last seen, kills, deaths, chat messages, and reputation
+- **Honest Playtime**: Time on the death screen is not counted
 - **Reputation System**: Players can give positive or negative reputation to others
 - **Milestone Rewards**: Configurable rewards for reaching playtime, kill, death, and reputation milestones
 - **Multi-Plugin Integration**: Works with SimpleHome, SimpleLifesteal, SimpleVote, DiscordRelay, and ChromaTag
@@ -145,7 +146,7 @@ public class PlayerStats {
     public String getFirstSeen()    // "yyyy-MM-dd HH:mm:ss" in the server's time zone
     public String getLastSeen()     // Same format
     public long getTimePlayed()     // Milliseconds without the session in progress
-    public long getSessionStart()   // Unix milliseconds or 0 when offline
+    public long getSessionStart()   // Unix milliseconds or 0 when offline or dead
     public int getKills()
     public int getDeaths()
     public int getChatMessages()

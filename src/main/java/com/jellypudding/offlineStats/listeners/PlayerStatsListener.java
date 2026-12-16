@@ -10,6 +10,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 
 public class PlayerStatsListener implements Listener {
 
@@ -26,18 +27,31 @@ public class PlayerStatsListener implements Listener {
         plugin.getDatabaseManager().createOrUpdatePlayer(player);
 
         plugin.getMilestoneManager().checkTimePlayedMilestones(player);
+
+        // Leaving on the death screen brings the player back to it.
+        if (player.isDead()) {
+            plugin.getDatabaseManager().endSession(player);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
 
-        plugin.getDatabaseManager().updatePlayerOnQuit(player);
+        plugin.getDatabaseManager().endSession(player);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        plugin.getDatabaseManager().resumeSession(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
+
+        // Time on the death screen is not time played.
+        plugin.getDatabaseManager().endSession(player);
 
         if (plugin.getAntiFarmingManager().shouldCountDeath(player.getUniqueId())) {
             plugin.getDatabaseManager().incrementDeaths(player.getUniqueId());

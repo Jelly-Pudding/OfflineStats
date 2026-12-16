@@ -90,7 +90,7 @@ public final class OfflineStats extends JavaPlugin {
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             try {
-                databaseManager.updatePlayerOnQuit(player);
+                databaseManager.endSession(player);
             } catch (Exception e) {
                 getLogger().warning("Failed to save data for " + player.getName() + " during shutdown: " + e.getMessage());
             }

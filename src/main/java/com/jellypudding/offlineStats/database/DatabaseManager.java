@@ -177,7 +177,19 @@ public class DatabaseManager {
         }
     }
 
-    public synchronized void updatePlayerOnQuit(Player player) {
+    // A respawn also follows a trip out of the End. The session is still running then and is left alone.
+    public synchronized void resumeSession(Player player) {
+        String query = "UPDATE players SET session_start = ? WHERE uuid = ? AND session_start = 0";
+        try (PreparedStatement stmt = connection.prepareStatement(query)) {
+            stmt.setLong(1, System.currentTimeMillis());
+            stmt.setString(2, player.getUniqueId().toString());
+            stmt.executeUpdate();
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Error resuming the session of " + player.getName(), e);
+        }
+    }
+
+    public synchronized void endSession(Player player) {
         String uuid = player.getUniqueId().toString();
         String now = getCurrentTimestamp();
 
@@ -195,7 +207,7 @@ public class DatabaseManager {
             stmt.setString(3, uuid);
             stmt.executeUpdate();
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, "Error updating player quit data for " + player.getName(), e);
+            plugin.getLogger().log(Level.SEVERE, "Error ending the session of " + player.getName(), e);
         }
     }
 
