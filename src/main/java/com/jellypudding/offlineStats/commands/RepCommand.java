@@ -15,12 +15,35 @@ import java.awt.Color;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-public class BadRepCommand implements CommandExecutor {
+public class RepCommand implements CommandExecutor {
+
+    public enum Kind {
+        GOOD("goodrep", "positive", NamedTextColor.GREEN, Color.GREEN,
+            "You can't give yourself positive reputation you dopey narcissist."),
+        BAD("badrep", "negative", NamedTextColor.RED, Color.RED,
+            "I am sorry you feel that way, but you can't give negative reputation to yourself.");
+
+        private final String command;
+        private final String word;
+        private final NamedTextColor chatColor;
+        private final Color discordColor;
+        private final String selfRefusal;
+
+        Kind(String command, String word, NamedTextColor chatColor, Color discordColor, String selfRefusal) {
+            this.command = command;
+            this.word = word;
+            this.chatColor = chatColor;
+            this.discordColor = discordColor;
+            this.selfRefusal = selfRefusal;
+        }
+    }
 
     private final OfflineStats plugin;
+    private final Kind kind;
 
-    public BadRepCommand(OfflineStats plugin) {
+    public RepCommand(OfflineStats plugin, Kind kind) {
         this.plugin = plugin;
+        this.kind = kind;
     }
 
     @Override
@@ -33,7 +56,7 @@ public class BadRepCommand implements CommandExecutor {
         Player giver = (Player) sender;
 
         if (args.length == 0) {
-            sender.sendMessage(Component.text("Usage: /badrep <player>", NamedTextColor.YELLOW));
+            sender.sendMessage(Component.text("Usage: /" + kind.command + " <player>", NamedTextColor.YELLOW));
             return true;
         }
 
@@ -48,7 +71,7 @@ public class BadRepCommand implements CommandExecutor {
         }
 
         if (giver.getUniqueId().equals(targetUuid)) {
-            sender.sendMessage(Component.text("I am sorry you feel that way, but you can't give negative reputation to yourself.", NamedTextColor.RED));
+            sender.sendMessage(Component.text(kind.selfRefusal, NamedTextColor.RED));
             return true;
         }
 
@@ -61,8 +84,8 @@ public class BadRepCommand implements CommandExecutor {
         }
 
         String existingRepType = plugin.getDatabaseManager().getExistingRepType(giver.getUniqueId(), targetUuid);
-        if ("negative".equals(existingRepType)) {
-            sender.sendMessage(Component.text("You have already given negative reputation to this player.", NamedTextColor.RED));
+        if (kind.word.equals(existingRepType)) {
+            sender.sendMessage(Component.text("You have already given " + kind.word + " reputation to this player.", NamedTextColor.RED));
             return true;
         }
 
@@ -75,23 +98,24 @@ public class BadRepCommand implements CommandExecutor {
             return true;
         }
 
-        plugin.getDatabaseManager().giveReputation(giver.getUniqueId(), targetUuid, false);
+        plugin.getDatabaseManager().giveReputation(giver.getUniqueId(), targetUuid, kind == Kind.GOOD);
 
         Player targetPlayer = Bukkit.getPlayer(targetUuid);
-        Component targetDisplayName = targetPlayer != null 
-            ? targetPlayer.displayName() 
+        Component targetDisplayName = targetPlayer != null
+            ? targetPlayer.displayName()
             : PlayerUtil.getPlayerDisplayName(targetStats.getUsername(), targetUuid);
         Component giverDisplayName = giver.displayName();
 
         Component message = Component.empty()
             .append(giverDisplayName)
-            .append(Component.text(" gave negative reputation to ", NamedTextColor.RED))
+            .append(Component.text(" gave " + kind.word + " reputation to ", kind.chatColor))
             .append(targetDisplayName)
-            .append(Component.text(".", NamedTextColor.RED));
+            .append(Component.text(".", kind.chatColor));
+
         Bukkit.getServer().broadcast(message);
 
-        String discordMessage = giver.getName() + " gave negative reputation to " + targetStats.getUsername() + ".";
-        plugin.getDiscordUtil().sendMessage("Reputation", discordMessage, Color.RED);
+        String discordMessage = giver.getName() + " gave " + kind.word + " reputation to " + targetStats.getUsername() + ".";
+        plugin.getDiscordUtil().sendMessage("Reputation", discordMessage, kind.discordColor);
 
         plugin.getMilestoneManager().checkReputationMilestones(targetUuid);
 

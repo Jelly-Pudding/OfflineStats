@@ -29,7 +29,7 @@ public class OfflineStatsAPI {
 
     /**
      * Check if OfflineStats is loaded and ready to use
-     * @return true if ready, false otherwise
+     * @return true if ready
      */
     public static boolean isReady() {
         return getInstance() != null;
@@ -140,7 +140,7 @@ public class OfflineStatsAPI {
     /**
      * Check if a player is currently online
      * @param playerName The player's name
-     * @return true if online, false otherwise
+     * @return true if online
      */
     public boolean isPlayerOnline(String playerName) {
         UUID playerUuid = PlayerUtil.getPlayerUUID(playerName);
@@ -231,7 +231,7 @@ public class OfflineStatsAPI {
     /**
      * Get formatted statistics for Discord commands
      * @param playerName The player's name
-     * @param statType The type of stat (firstseen, lastseen, timeplayed, kills, deaths, chatter)
+     * @param statType One of firstseen or lastseen or timeplayed or kills or deaths or chatter
      * @return Formatted stat string or error message
      */
     public String getFormattedStat(String playerName, String statType) {

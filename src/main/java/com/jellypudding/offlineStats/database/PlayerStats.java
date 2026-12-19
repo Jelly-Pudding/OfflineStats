@@ -16,7 +16,7 @@ public class PlayerStats {
     private final String lastSeen;
     // milliseconds
     private final long timePlayed;
-    // milliseconds, 0 if offline
+    // In milliseconds. 0 if offline.
     private final long sessionStart;
     private final int kills;
     private final int deaths;

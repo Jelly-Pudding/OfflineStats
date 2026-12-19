@@ -12,6 +12,8 @@ import java.util.logging.Level;
 
 public class DatabaseManager {
 
+    private static final long REP_COOLDOWN_MS = 24 * 60 * 60 * 1000L;
+
     private final OfflineStats plugin;
     private Connection connection;
     private final String databasePath;
@@ -95,7 +97,7 @@ public class DatabaseManager {
             stmt3.executeUpdate();
         }
 
-        // New feature so need to add if it's not present in db...
+        // Added later. Older databases lack these columns.
         addColumnIfNotExists("players", "positive_rep", "INTEGER DEFAULT 0");
         addColumnIfNotExists("players", "negative_rep", "INTEGER DEFAULT 0");
     }
@@ -263,6 +265,22 @@ public class DatabaseManager {
         }
     }
 
+    private static PlayerStats readStats(ResultSet rs) throws SQLException {
+        return new PlayerStats(
+            UUID.fromString(rs.getString("uuid")),
+            rs.getString("username"),
+            rs.getString("first_seen"),
+            rs.getString("last_seen"),
+            rs.getLong("time_played"),
+            rs.getLong("session_start"),
+            rs.getInt("kills"),
+            rs.getInt("deaths"),
+            rs.getInt("chat_messages"),
+            rs.getInt("positive_rep"),
+            rs.getInt("negative_rep")
+        );
+    }
+
     public synchronized PlayerStats getPlayerStats(UUID playerUuid) {
         String query = "SELECT * FROM players WHERE uuid = ?";
         try (PreparedStatement stmt = connection.prepareStatement(query)) {
@@ -270,19 +288,7 @@ public class DatabaseManager {
             ResultSet rs = stmt.executeQuery();
 
             if (rs.next()) {
-                return new PlayerStats(
-                    UUID.fromString(rs.getString("uuid")),
-                    rs.getString("username"),
-                    rs.getString("first_seen"),
-                    rs.getString("last_seen"),
-                    rs.getLong("time_played"),
-                    rs.getLong("session_start"),
-                    rs.getInt("kills"),
-                    rs.getInt("deaths"),
-                    rs.getInt("chat_messages"),
-                    rs.getInt("positive_rep"),
-                    rs.getInt("negative_rep")
-                );
+                return readStats(rs);
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Error getting player stats for " + playerUuid, e);
@@ -366,18 +372,8 @@ public class DatabaseManager {
     }
 
     public synchronized boolean canGiveReputation(UUID giverUuid, UUID receiverUuid) {
-        String query = "SELECT last_rep_time FROM reputation_cooldowns WHERE giver_uuid = ? AND receiver_uuid = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(query)) {
-            stmt.setString(1, giverUuid.toString());
-            stmt.setString(2, receiverUuid.toString());
-            ResultSet rs = stmt.executeQuery();
-
-            if (rs.next()) {
-                long lastRepTime = rs.getLong("last_rep_time");
-                long twentyFourHoursMs = 24 * 60 * 60 * 1000L;
-                return (System.currentTimeMillis() - lastRepTime) >= twentyFourHoursMs;
-            }
-            return true;
+        try {
+            return System.currentTimeMillis() - lastRepTime(giverUuid, receiverUuid) >= REP_COOLDOWN_MS;
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Error checking reputation cooldown", e);
             return false;
@@ -385,22 +381,23 @@ public class DatabaseManager {
     }
 
     public synchronized long getRepCooldownRemaining(UUID giverUuid, UUID receiverUuid) {
+        try {
+            long sinceLast = System.currentTimeMillis() - lastRepTime(giverUuid, receiverUuid);
+            return Math.max(0, REP_COOLDOWN_MS - sinceLast);
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Error getting reputation cooldown remaining", e);
+            return 0;
+        }
+    }
+
+    // Zero for a giver who has never rated the receiver.
+    private long lastRepTime(UUID giverUuid, UUID receiverUuid) throws SQLException {
         String query = "SELECT last_rep_time FROM reputation_cooldowns WHERE giver_uuid = ? AND receiver_uuid = ?";
         try (PreparedStatement stmt = connection.prepareStatement(query)) {
             stmt.setString(1, giverUuid.toString());
             stmt.setString(2, receiverUuid.toString());
             ResultSet rs = stmt.executeQuery();
-
-            if (rs.next()) {
-                long lastRepTime = rs.getLong("last_rep_time");
-                long twentyFourHoursMs = 24 * 60 * 60 * 1000L;
-                long remaining = twentyFourHoursMs - (System.currentTimeMillis() - lastRepTime);
-                return Math.max(0, remaining);
-            }
-            return 0;
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, "Error getting reputation cooldown remaining", e);
-            return 0;
+            return rs.next() ? rs.getLong("last_rep_time") : 0;
         }
     }
 
@@ -485,19 +482,7 @@ public class DatabaseManager {
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
-                results.add(new PlayerStats(
-                    UUID.fromString(rs.getString("uuid")),
-                    rs.getString("username"),
-                    rs.getString("first_seen"),
-                    rs.getString("last_seen"),
-                    rs.getLong("time_played"),
-                    rs.getLong("session_start"),
-                    rs.getInt("kills"),
-                    rs.getInt("deaths"),
-                    rs.getInt("chat_messages"),
-                    rs.getInt("positive_rep"),
-                    rs.getInt("negative_rep")
-                ));
+                results.add(readStats(rs));
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Error getting top players by time played", e);
@@ -537,19 +522,7 @@ public class DatabaseManager {
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
-                results.add(new PlayerStats(
-                    UUID.fromString(rs.getString("uuid")),
-                    rs.getString("username"),
-                    rs.getString("first_seen"),
-                    rs.getString("last_seen"),
-                    rs.getLong("time_played"),
-                    rs.getLong("session_start"),
-                    rs.getInt("kills"),
-                    rs.getInt("deaths"),
-                    rs.getInt("chat_messages"),
-                    rs.getInt("positive_rep"),
-                    rs.getInt("negative_rep")
-                ));
+                results.add(readStats(rs));
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Error executing leaderboard query", e);

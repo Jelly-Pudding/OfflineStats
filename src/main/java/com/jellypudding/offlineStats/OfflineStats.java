@@ -159,8 +159,8 @@ public final class OfflineStats extends JavaPlugin {
         getCommand("deaths").setExecutor(new DeathsCommand(this));
         getCommand("chatter").setExecutor(new ChatterCommand(this));
         getCommand("offlinestats").setExecutor(new OfflineStatsCommand(this));
-        getCommand("goodrep").setExecutor(new GoodRepCommand(this));
-        getCommand("badrep").setExecutor(new BadRepCommand(this));
+        getCommand("goodrep").setExecutor(new RepCommand(this, RepCommand.Kind.GOOD));
+        getCommand("badrep").setExecutor(new RepCommand(this, RepCommand.Kind.BAD));
         getCommand("reputation").setExecutor(new ReputationCommand(this));
 
         LeaderboardCommand leaderboardCommand = new LeaderboardCommand(this);

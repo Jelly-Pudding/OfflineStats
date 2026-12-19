@@ -220,6 +220,23 @@ public class MilestoneManager {
         }
     }
 
+    // False when SimpleVote did not take them.
+    private boolean giveTokens(UUID playerUuid, int tokens) {
+        try {
+            org.bukkit.plugin.Plugin simpleVotePlugin = Bukkit.getPluginManager().getPlugin("SimpleVote");
+            if (simpleVotePlugin != null && simpleVotePlugin.isEnabled()) {
+                java.lang.reflect.Method getTokenManager = simpleVotePlugin.getClass().getMethod("getTokenManager");
+                Object tokenManager = getTokenManager.invoke(simpleVotePlugin);
+                java.lang.reflect.Method addTokens = tokenManager.getClass().getMethod("addTokens", UUID.class, int.class);
+                addTokens.invoke(tokenManager, playerUuid, tokens);
+                return true;
+            }
+        } catch (Exception e) {
+            plugin.getLogger().warning("Failed to award tokens: " + e.getMessage());
+        }
+        return false;
+    }
+
     private void awardDeathMilestone(Player player, int deaths) {
         try {
             int granted = 0;
@@ -227,18 +244,9 @@ public class MilestoneManager {
             if (plugin.isSimpleVoteEnabled()) {
                 int tokens = plugin.getConfig().getInt("milestones.deaths.rewards." + deaths + ".tokens", 5);
 
-                try {
-                    org.bukkit.plugin.Plugin simpleVotePlugin = Bukkit.getPluginManager().getPlugin("SimpleVote");
-                    if (simpleVotePlugin != null && simpleVotePlugin.isEnabled()) {
-                        java.lang.reflect.Method getTokenManager = simpleVotePlugin.getClass().getMethod("getTokenManager");
-                        Object tokenManager = getTokenManager.invoke(simpleVotePlugin);
-                        java.lang.reflect.Method addTokens = tokenManager.getClass().getMethod("addTokens", UUID.class, int.class);
-                        addTokens.invoke(tokenManager, player.getUniqueId(), tokens);
-                        granted = tokens;
-                        plugin.getLogger().info("Awarded " + tokens + " tokens to " + player.getName() + " for " + deaths + " deaths");
-                    }
-                } catch (Exception e) {
-                    plugin.getLogger().warning("Failed to award tokens: " + e.getMessage());
+                if (giveTokens(player.getUniqueId(), tokens)) {
+                    granted = tokens;
+                    plugin.getLogger().info("Awarded " + tokens + " tokens to " + player.getName() + " for " + deaths + " deaths");
                 }
             }
 
@@ -256,7 +264,7 @@ public class MilestoneManager {
     }
 
     private void sendTimePlayedAnnouncement(Player player, int hours, int homeSlots) {
-        // Delay the announcement to ensure the player is fully connected so they can see the message.
+        // The announcement waits until the player is fully connected and can see it.
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Component playerName = player.displayName();
             Component message;
@@ -367,17 +375,8 @@ public class MilestoneManager {
         try {
             if (plugin.isSimpleVoteEnabled()) {
                 int tokens = plugin.getConfig().getInt("milestones.reputation.rewards." + milestone + ".tokens", 10);
-                try {
-                    org.bukkit.plugin.Plugin simpleVotePlugin = Bukkit.getPluginManager().getPlugin("SimpleVote");
-                    if (simpleVotePlugin != null && simpleVotePlugin.isEnabled()) {
-                        java.lang.reflect.Method getTokenManager = simpleVotePlugin.getClass().getMethod("getTokenManager");
-                        Object tokenManager = getTokenManager.invoke(simpleVotePlugin);
-                        java.lang.reflect.Method addTokens = tokenManager.getClass().getMethod("addTokens", UUID.class, int.class);
-                        addTokens.invoke(tokenManager, playerUuid, tokens);
-                        plugin.getLogger().info("Awarded " + tokens + " tokens to " + playerName + " for reaching " + milestone + " reputation milestone");
-                    }
-                } catch (Exception e) {
-                    plugin.getLogger().warning("Failed to award tokens: " + e.getMessage());
+                if (giveTokens(playerUuid, tokens)) {
+                    plugin.getLogger().info("Awarded " + tokens + " tokens to " + playerName + " for reaching " + milestone + " reputation milestone");
                 }
             }
 
